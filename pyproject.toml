@@ -1,0 +1,30 @@
+[project]
+name = "parseengine"
+version = "0.0.1"
+description = "Parallel PDF parser that returns text, tables and charts as one Python object"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+dependencies = [
+    "liteparse>=2.26",
+    "pypdfium2>=5.16",
+    "numpy",
+    "pillow",
+    "rapidocr>=3.10",
+    "onnx",
+    "opencv-python",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+# Install exactly one: both packages provide the same `onnxruntime` module.
+cpu = ["onnxruntime", "openvino"]
+gpu = ["onnxruntime-gpu[cuda,cudnn]", "onnxconverter-common", "openvino"]
+dev = ["matplotlib", "reportlab", "rapidfuzz", "pytest"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["parseengine"]

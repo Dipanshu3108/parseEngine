@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+bench/data/
+bench/results/
+DOCUMENTS/
+output.txt
+*.egg-info/
+.claude/
+.vscode/
+.env
+test.ipynb
