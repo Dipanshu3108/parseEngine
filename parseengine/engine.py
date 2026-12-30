@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pypdfium2 as pdfium
 
-from . import digital, scans
+from . import digital, machine, scans
 from .model import Element, Image, Page, ParsedDocument
 
 # Pages per job. Smaller ones reopen the file too often. Fixed, because heading levels depend on it a little
@@ -25,6 +25,7 @@ from .model import Element, Image, Page, ParsedDocument
 CHUNK = 16
 WINDOW = 256  # pages handled together. The GPU runs dry at the end of each window, so not too small
 RECYCLE = 10_000  # pages after which the workers are replaced: LiteParse never gives all its memory back
+WORKER = 130 * machine.MB  # measured memory of one worker
 OCR_CHOICES = ("auto", "gpu", "cpu", "ocria", "off")
 
 
@@ -42,11 +43,13 @@ class Engine:
 
     def __init__(self, workers: int | None = None, keep_headers_footers: bool = True, chunk_timeout: float = 60,
                  ocr: str = "auto"):
-        """`ocr` picks the reader for scanned regions:
+        """`workers` defaults to one per logical core, or fewer if memory is short.
+
+        `ocr` picks the reader for scanned regions:
 
         auto   gpu if there is one, else cpu
         gpu    our batched reader on an NVIDIA card
-        cpu    the same models on the processor, one process per core
+        cpu    the same models on the processor, one reader per core
         ocria  LiteParse's OCRia-nano models; see the licence note in scans.OcriaReader
         off    leave scanned regions unread and flagged
         """
@@ -55,7 +58,7 @@ class Engine:
         self.ocr = ocr
         self._reader = None
         self._shared: list[SharedMemory] = []
-        self.workers = workers or os.cpu_count() or 4
+        self.workers = workers or machine.workers_that_fit(os.cpu_count() or 4, WORKER)
         self.keep_headers_footers = keep_headers_footers
         self.chunk_timeout = chunk_timeout
         self._done = 0  # pages given to the present workers
@@ -157,18 +160,14 @@ class Engine:
 
     def _read(self, path: str, password: str | None, slots: list[tuple[Page, Image]]) -> None:
         reader = self.reader
-        if hasattr(reader, "submit"):  # one process per core does everything for a region
-            todo = slots
-            jobs = [reader.submit(path, page.number, region.bbox, password) for page, region in slots]
-            found = []
-            for (_, region), job in zip(slots, jobs):
-                try:
-                    found.append(job.result(self.chunk_timeout))
-                except (BrokenProcessPool, FutureTimeout):
-                    raise
-                except Exception as e:
-                    region.reason = f"scanned region could not be read: {type(e).__name__}: {e}"
-                    found.append(None)
+        if hasattr(reader, "read_all"):  # its own processes do everything for a region
+            todo, found = slots, []
+            jobs = [(path, page.number, region.bbox, password) for page, region in slots]
+            for (_, region), result in zip(slots, reader.read_all(jobs, self.chunk_timeout)):
+                if isinstance(result, Exception):
+                    region.reason = f"scanned region could not be read: {type(result).__name__}: {result}"
+                    result = None
+                found.append(result)
         elif isinstance(reader, scans.OcriaReader):
             images = self._rendered(path, password, slots)
             images = list(images)

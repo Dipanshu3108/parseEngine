@@ -52,7 +52,7 @@ if __name__ == "__main__":              # required on Windows
     print(doc.errors)                   # pages that failed
 ```
 
-`doc.charts[0].series` holds chart values. `Engine(ocr="off")` skips scans, and `Engine(workers=4)` saves memory.
+`doc.charts[0].series` holds chart values. `Engine(ocr="off")` skips scans, and `Engine(workers=4)` limits the number of worker processes; by default it follows your cores and free memory.
 
 ### What each element holds
 
@@ -98,6 +98,8 @@ On a Ryzen 7 9800X3D (8 cores) with an RTX 5070 Ti:
 | Scanned, CPU | about 52 s | about 29 h | 5.7 GB |
 
 The 1M figures are calculated from the measured speed, not run. RAM was measured on short runs; long batches use somewhat more (up to 6.5 GB in a 17,676-page GPU batch).
+
+A laptop is much slower. It has fewer and slower cores, and scans need a GPU to be fast. Two reports parsed on a 4-core office laptop without an NVIDIA card, before the engine watched free memory, took 21 s (252 pages) and 93 s (238 pages, part of them scanned). With little memory free, the engine now starts fewer workers instead of filling it.
 
 The first scan after starting takes a few seconds more, while models load.
 

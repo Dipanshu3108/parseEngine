@@ -23,7 +23,8 @@ python example.py                                         # parse the PDF set in
 | `tables.py` | Rebuilds rows, columns, headers and spans from word positions and drawn lines |
 | `charts.py` | Bar and line charts from drawing commands |
 | `checks.py` | Sums down and across, used to find wrong figures |
-| `ocr.py` / `ocr_cpu.py` | PP-OCRv6: batched on the GPU / one process per core with OpenVINO |
+| `ocr.py` / `ocr_cpu.py` | PP-OCRv6: batched on the GPU / one reader per core with OpenVINO, sharing processes when memory is short |
+| `machine.py` | Real cores and free memory, which set the number of workers |
 | `scans.py` | Writes OCR lines into a small PDF, so scans use the same table and chart code; sets statuses |
 | `numbers.py` | Repairs comma and dot mix-ups in OCR figures |
 | `model.py` | The returned objects |
@@ -46,6 +47,8 @@ python example.py                                         # parse the PDF set in
 - `CHUNK` is fixed on purpose: heading levels depend on it, and output must not vary with the number of cores.
 - LiteParse leaks memory, so workers are replaced every 10,000 pages (`RECYCLE`).
 - OpenVINO's disk cache breaks when several processes share it.
+- A CPU OCR process takes 700-900 MB. Full memory makes a run about 10x slower, so sizes go through `machine.workers_that_fit`.
+- Every figure is read by the larger OCR model. Do not skip it when the tiny one is sure: on the real ICICI scan about 15% of its "99% sure" figures came out different. The made-up scans do not show this.
 - On the CPU, only use the line widths in `WIDTHS`; each new width costs a slow setup.
 - Tried and dropped: tiny line-finding model, rereading only the digits in a line, 8-bit models. Reasons are in `plan.md`.
 - `DOCUMENTS/` holds the user's files: read only, and never put their contents in outside requests.
